@@ -1,48 +1,29 @@
-// ---- DOM refs ----------------------------------------------
-// CLUE: Get the canvas element with id "graph".
 const canvas = document.getElementById("graph");
-// CLUE: Get the 2D drawing context of the canvas.
 const ctx = canvas.getContext("2d");
-// The container that holds one input row per equation.
 const equationsEl = document.getElementById("equations");
-// The "+ Add Equation" button.
 const addEqBtn = document.getElementById("addEq");
-// CLUE: Get the button with id "plotBtn".
 const plotBtn = document.getElementById("plotBtn");
-// CLUE: Get ALL elements with class "preset-btn".
 const presetBtns = document.querySelectorAll(".preset-btn");
-// CLUE: Get the button with id "zoomIn".
 const zoomInBtn = document.getElementById("zoomIn");
-// CLUE: Get the button with id "zoomOut".
 const zoomOutBtn = document.getElementById("zoomOut");
-// CLUE: Get the button with id "resetView".
 const resetViewBtn = document.getElementById("resetView");
-// CLUE: Get the element with id "clues".
 const cluesEl = document.getElementById("clues");
-// CLUE: Get the element with id "worksheet".
 const worksheetEl = document.getElementById("worksheet");
-// The line of text under the graph that shows the clicked coordinates.
 const coordReadoutEl = document.getElementById("coordReadout");
 
-// ---- View state --------------------------------------------
-// "scale" = pixels per unit. Larger scale = zoomed in.
 const view = {
-  scale: 40, // pixels per unit
-  originX: canvas.width / 2, // pixel x of the y-axis
-  originY: canvas.height / 2, // pixel y of the x-axis
+  scale: 40,
+  originX: canvas.width / 2,
+  originY: canvas.height / 2,
 };
 
-// ---- Clicked point state -----------------------------------
-let plotted = []; // the equations drawn last time: [{ expr, color, fn }]
-let selected = null; // the clicked point: { x, y, color, expr } in math units
+let plotted = [];
+let selected = null;
 
-// ---- Equation list state -----------------------------------
-// Each equation has its own text and color.
 const COLORS = ["#059669", "#2563eb", "#dc2626", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#65a30d"];
 const equations = [{ expr: "x^2", color: COLORS[0] }];
-let activeIndex = 0; // which equation the keypad types into
+let activeIndex = 0;
 
-// Turn hue (0-360), saturation and lightness (0-100) into a #rrggbb string.
 function hslToHex(h, sat, light) {
   const sa = sat / 100;
   const l = light / 100;
@@ -55,28 +36,23 @@ function hslToHex(h, sat, light) {
   return "#" + hex(f(0)) + hex(f(8)) + hex(f(4));
 }
 
-// Pick a starting color no equation is using yet. The first 8 come from the
-// palette; after that, new colors are made on the fly. You can change any
-// equation's color yourself with the color dot next to it.
 function nextColor() {
   const used = equations.map((eq) => eq.color.toLowerCase());
   const fromPalette = COLORS.find((c) => !used.includes(c));
   if (fromPalette) return fromPalette;
   for (let i = 0; ; i++) {
-    const hue = Math.round((i * 137.508) % 360); // golden angle: neighbours look different
+    const hue = Math.round((i * 137.508) % 360);
     const color = hslToHex(hue, 70, i % 2 ? 38 : 48);
     if (!used.includes(color)) return color;
   }
 }
 
-// Rebuild the input rows from the equations array.
 function renderEquationList() {
   equationsEl.innerHTML = "";
   equations.forEach((eq, i) => {
     const row = document.createElement("div");
     row.className = "eq-row";
 
-    // The colored dot is a color picker: click it to choose this equation's color.
     const swatch = document.createElement("input");
     swatch.type = "color";
     swatch.className = "eq-swatch";
@@ -132,7 +108,6 @@ function renderEquationList() {
   });
 }
 
-// Add a new equation (optionally with starting text) and focus it.
 function addEquation(expr = "") {
   equations.push({ expr, color: nextColor() });
   renderEquationList();
@@ -141,28 +116,19 @@ function addEquation(expr = "") {
   return true;
 }
 
-// ---- Function evaluation -----------------------------------
-// Every function and constant the calculator understands.
 const FUNCS = {
-  // Trig
   sin: Math.sin, cos: Math.cos, tan: Math.tan,
   sec: (x) => 1 / Math.cos(x),
   csc: (x) => 1 / Math.sin(x),
   cot: (x) => 1 / Math.tan(x),
-  // Inverse trig
   asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2,
   arcsin: Math.asin, arccos: Math.acos, arctan: Math.atan,
-  // Hyperbolic
   sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
   asinh: Math.asinh, acosh: Math.acosh, atanh: Math.atanh,
-  // Roots, powers, exponentials
   sqrt: Math.sqrt, cbrt: Math.cbrt, exp: Math.exp, pow: Math.pow, hypot: Math.hypot,
-  // Logs (log is the natural log, same as ln)
   ln: Math.log, log: Math.log, log10: Math.log10, log2: Math.log2,
-  // Rounding and sign
   abs: Math.abs, floor: Math.floor, ceil: Math.ceil,
   round: Math.round, trunc: Math.trunc, sign: Math.sign,
-  // Several inputs
   min: Math.min, max: Math.max,
 };
 const CONSTANTS = {
@@ -175,18 +141,13 @@ const NAME_RE = new RegExp(
   "g"
 );
 
-// Turn a math string into JS source (^ becomes **, names become F.name).
 function translate(expr) {
   const js = expr.replace(/\^/g, "**");
   return js.replace(NAME_RE, (name) => (name in FUNCS ? "F." + name : CONSTANTS[name]));
 }
 
-// ---- Curly-bracket conditions ------------------------------
-// y = x^2 {-2<=x<=2}  only draws the graph where the condition is true.
-// Supports < <= > >= == != (also ≤ ≥ ≠), chains like -2<x<=3, and "and" / "or".
 const CMP_RE = /(<=|>=|==|!=|<|>|=)/;
 
-// Work out a number from text like "-2" or "pi/2" (only if it does not use x).
 function constantValue(text) {
   if (/\bx\b/.test(text)) return null;
   try {
@@ -197,9 +158,8 @@ function constantValue(text) {
   }
 }
 
-// One clause such as "x>0" or "-2<=x<=3" -> JS source. Records x-bounds.
 function compileClause(clause, bounds) {
-  const parts = clause.split(CMP_RE); // operand, op, operand, op, operand...
+  const parts = clause.split(CMP_RE);
   if (parts.length < 3) throw new Error("Condition needs a comparison like x>0");
   const operands = [];
   const ops = [];
@@ -209,7 +169,6 @@ function compileClause(clause, bounds) {
   const pieces = ops.map((op, k) => {
     const left = operands[k];
     const right = operands[k + 1];
-    // Remember where x hits a number: that is where the graph starts or ends.
     if (left === "x") {
       const v = constantValue(right);
       if (v !== null) bounds.push(v);
@@ -222,7 +181,6 @@ function compileClause(clause, bounds) {
   return "(" + pieces.join(" && ") + ")";
 }
 
-// Whole condition text (with and / or) -> function of x returning true/false.
 function compileCondition(text, bounds) {
   const clean = text.replace(/≤/g, "<=").replace(/≥/g, ">=").replace(/≠/g, "!=");
   const js = clean
@@ -241,9 +199,6 @@ function compileCondition(text, bounds) {
   };
 }
 
-// Convert a math expression string into a JS function of x.
-// Supports: + - * / ^ ( ) , every name in FUNCS and CONSTANTS,
-// and optional {conditions} that limit where the graph is drawn.
 function makeFunction(expr) {
   const conditions = [];
   const body = expr.replace(/\{([^{}]*)\}/g, (m, c) => {
@@ -260,28 +215,20 @@ function makeFunction(expr) {
   const tests = conditions.map((c) => compileCondition(c, bounds));
   const cond = (x) => tests.every((t) => t(x));
   const fn = (x) => (cond(x) ? raw(x) : NaN);
-  fn.raw = raw; // the function with no limits
-  fn.cond = cond; // is the condition true at x?
-  fn.bounds = bounds; // x values where the graph starts or ends
+  fn.raw = raw;
+  fn.cond = cond;
+  fn.bounds = bounds;
   return fn;
 }
 
-// ---- Coordinate helpers ------------------------------------
-// Convert a math x to a canvas pixel x.
 function toPixelX(x) {
-  // CLUE: originX + x * scale
   return view.originX + x * view.scale;
 }
 
-// Convert a math y to a canvas pixel y (canvas y grows downward).
 function toPixelY(y) {
-  // CLUE: originY - y * scale (note the MINUS because canvas y is flipped)
   return view.originY - y * view.scale;
 }
 
-// ---- Drawing -----------------------------------------------
-// Round away tiny floating-point errors but keep decimals, so a zoomed-in
-// graph can label 0.5, 1.5 or 0.25 instead of rounding them to whole numbers.
 function cleanNumber(v) {
   const n = Number(v.toFixed(6));
   return Math.abs(n) < 1e-9 ? 0 : n;
@@ -291,22 +238,17 @@ function drawGrid() {
   const w = canvas.width;
   const h = canvas.height;
 
-  // Background
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h);
 
-  // Choose a grid step so lines are not too dense.
   let step = 1;
   while (step * view.scale < 30) step *= 2;
   while (step * view.scale > 120) step /= 2;
   const stepPx = step * view.scale;
 
-  // First grid line on screen. The double % keeps it positive when the
-  // origin has been dragged off the left or top edge.
   const firstX = ((view.originX % stepPx) + stepPx) % stepPx;
   const firstY = ((view.originY % stepPx) + stepPx) % stepPx;
 
-  // Minor grid lines
   ctx.strokeStyle = "#e2e8f0";
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -320,7 +262,6 @@ function drawGrid() {
   }
   ctx.stroke();
 
-  // Axes
   ctx.strokeStyle = "#94a3b8";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -330,8 +271,6 @@ function drawGrid() {
   ctx.lineTo(view.originX, h);
   ctx.stroke();
 
-  // Axis labels. When an axis is dragged off screen, its labels stay
-  // pinned to the nearest edge so you can always read the numbers.
   const xLabelY = Math.min(Math.max(view.originY + 4, 4), h - 18);
   let yLabelX = view.originX - 6;
   let yAlign = "right";
@@ -357,7 +296,6 @@ function drawGrid() {
     if (mathY !== 0) ctx.fillText(mathY, yLabelX, y);
   }
 
-  // Mark the middle point (the origin) and label it 0 — only if it is on screen.
   if (view.originX >= 0 && view.originX <= w && view.originY >= 0 && view.originY <= h) {
     ctx.fillStyle = "#475569";
     ctx.beginPath();
@@ -382,7 +320,6 @@ function plotFunction(fn, color) {
   let prevPy = 0;
   let prevY = 0;
   for (let px = 0; px <= w; px++) {
-    // Convert the pixel px back to a math x value.
     const x = (px - view.originX) / view.scale;
     let y;
     try {
@@ -390,20 +327,15 @@ function plotFunction(fn, color) {
     } catch (e) {
       y = NaN;
     }
-    // Infinity, -Infinity and NaN (like 1/0): lift the pen.
     if (!isFinite(y)) {
       started = false;
       continue;
     }
     const py = toPixelY(y);
-    // Absurdly far away: lift the pen. Anything closer is drawn, and the
-    // canvas clips it, so steep curves run right to the edge of the graph.
     if (Math.abs(py) > 1e6) {
       started = false;
       continue;
     }
-    // A vertical asymptote (tan, 1/x): the curve shoots off one side and
-    // comes back from the other. Do not draw a line across the jump.
     if (started && Math.abs(py - prevPy) > h && Math.sign(y) !== Math.sign(prevY)) {
       started = false;
     }
@@ -419,14 +351,11 @@ function plotFunction(fn, color) {
   ctx.stroke();
 }
 
-// ---- Clicked point -----------------------------------------
-// Show coordinates with about one decimal place per pixel of zoom.
 function formatCoord(v) {
   const decimals = Math.min(6, Math.max(0, Math.ceil(Math.log10(view.scale))));
   return String(Number(v.toFixed(decimals)));
 }
 
-// Draw the marker, dashed guides to both axes, and an (x, y) label.
 function drawSelection() {
   if (!selected) return;
   const w = canvas.width;
@@ -435,7 +364,6 @@ function drawSelection() {
   const py = toPixelY(selected.y);
   if (px < 0 || px > w || py < 0 || py > h) return;
 
-  // Dashed lines from the point to the x-axis and the y-axis.
   ctx.save();
   ctx.setLineDash([5, 4]);
   ctx.strokeStyle = selected.color;
@@ -448,14 +376,12 @@ function drawSelection() {
   ctx.stroke();
   ctx.restore();
 
-  // Small dots where the guides meet the axes.
   ctx.fillStyle = selected.color;
   ctx.beginPath();
   ctx.arc(px, view.originY, 3, 0, Math.PI * 2);
   ctx.arc(view.originX, py, 3, 0, Math.PI * 2);
   ctx.fill();
 
-  // The point itself.
   ctx.beginPath();
   ctx.arc(px, py, 6, 0, Math.PI * 2);
   ctx.fillStyle = "#ffffff";
@@ -464,7 +390,6 @@ function drawSelection() {
   ctx.strokeStyle = selected.color;
   ctx.stroke();
 
-  // Label box, kept inside the canvas.
   const text = `(${formatCoord(selected.x)}, ${formatCoord(selected.y)})`;
   ctx.font = "bold 13px sans-serif";
   const boxW = ctx.measureText(text).width + 14;
@@ -484,7 +409,6 @@ function drawSelection() {
   ctx.fillText(text, bx + 7, by + boxH / 2);
 }
 
-// Keep the text under the graph in step with the clicked point.
 function updateReadout() {
   if (!selected) {
     coordReadoutEl.textContent = "Click the graph to see the (x, y) coordinates.";
@@ -495,13 +419,10 @@ function updateReadout() {
   coordReadoutEl.textContent = `x = ${formatCoord(selected.x)}, y = ${formatCoord(selected.y)}  →  ${point}${where}`;
 }
 
-// Turn a click on the canvas into a math point. Clicking close to a curve
-// snaps to that curve; clicking elsewhere gives the exact spot you clicked.
 function handleCanvasClick(e) {
-  if (suppressClick) return; // this "click" was really the end of a drag
+  if (suppressClick) return;
   const rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
-  // The canvas can be shown smaller than its real size, so scale the click.
   const clickPx = ((e.clientX - rect.left) * canvas.width) / rect.width;
   const clickPy = ((e.clientY - rect.top) * canvas.height) / rect.height;
   const x = (clickPx - view.originX) / view.scale;
@@ -527,8 +448,6 @@ function handleCanvasClick(e) {
   render();
 }
 
-// ---- Sample points (answer key) ----------------------------
-// items = [{ expr, color, fn }, ...] — one row of points per equation.
 function renderSamplePoints(items) {
   worksheetEl.innerHTML = "";
   const xs = [-2, -1, 0, 1, 2];
@@ -557,7 +476,6 @@ function renderSamplePoints(items) {
       const box = document.createElement("span");
       box.className = "answer-box";
       box.style.borderColor = color;
-      // Show y rounded to 2 decimals, or "—" if not a finite number.
       box.textContent = isFinite(y) ? Math.round(y * 100) / 100 : "—";
       row.appendChild(box);
 
@@ -570,7 +488,6 @@ function renderSamplePoints(items) {
   });
 }
 
-// ---- Clues -------------------------------------------------
 function renderClues() {
   const clues = [
     "A graph plots points (x, y) where y = f(x).",
@@ -588,12 +505,9 @@ function renderClues() {
     "Click the colored dot next to an equation to choose its color.",
     "Zoom changes how many units fit on the screen.",
   ];
-  // CLUE: Build a <ul> where each clue becomes an <li>.
-  // Hint: "<ul>" + clues.map((c) => `<li>${c}</li>`).join("") + "</ul>"
   cluesEl.innerHTML = "<ul>" + clues.map((c) => `<li>${c}</li>`).join("") + "</ul>";
 }
 
-// ---- Main render -------------------------------------------
 function render() {
   drawGrid();
   const valid = [];
@@ -602,10 +516,9 @@ function render() {
 
   equations.forEach((eq, i) => {
     if (inputs[i]) inputs[i].classList.remove("invalid");
-    if (eq.expr.trim() === "") return; // skip empty rows
+    if (eq.expr.trim() === "") return;
     try {
       const fn = makeFunction(eq.expr);
-      // Test the function once to catch syntax errors early.
       fn(0);
       valid.push({ expr: eq.expr, color: eq.color, fn });
     } catch (e) {
@@ -630,10 +543,8 @@ function render() {
   }
 }
 
-// ---- On-screen keypad --------------------------------------
 const keypadEl = document.getElementById("keypad");
 
-// [label shown, text inserted, kind]
 const PAD_KEYS = [
   ["7", "7", "num"], ["8", "8", "num"], ["9", "9", "num"], ["(", "(", "op"], [")", ")", "op"], ["⌫", "", "back"],
   ["4", "4", "num"], ["5", "5", "num"], ["6", "6", "num"], ["×", "*", "op"], ["÷", "/", "op"], ["C", "", "clear"],
@@ -641,7 +552,6 @@ const PAD_KEYS = [
   ["0", "0", "num"], [".", ".", "num"], ["x", "x", "var"], [",", ",", "op"], ["π", "pi", "var"], ["e", "e", "var"],
   ["{", "{", "cond"], ["}", "}", "cond"], ["<", "<", "cond"], [">", ">", "cond"], ["≤", "<=", "cond"], ["≥", ">=", "cond"],
 ];
-// Word keys for conditions, e.g. {x>0 and x<5}
 const WORD_KEYS = [["and", " and "], ["or", " or "]];
 const FN_KEYS = ["sin", "cos", "tan", "sqrt", "abs", "ln", "log10", "exp"];
 const FN_KEYS_MORE = [
@@ -649,7 +559,6 @@ const FN_KEYS_MORE = [
   "floor", "ceil", "round", "sign", "sec", "csc", "cot", "min", "max", "pow",
 ];
 
-// Type into the selected equation at the cursor position.
 function typeIntoEquation(text, mode) {
   const inputs = equationsEl.querySelectorAll("input[type=text]");
   if (!inputs.length) return;
@@ -676,7 +585,6 @@ function makeKey(label, className, onPress, title) {
   b.className = "key " + className;
   b.textContent = label;
   if (title) b.title = title;
-  // Keep the cursor in the equation box while pressing keys with a mouse.
   b.addEventListener("mousedown", (e) => e.preventDefault());
   b.addEventListener("click", onPress);
   return b;
@@ -725,39 +633,31 @@ function buildKeypad() {
   keypadEl.appendChild(right);
 }
 
-// ---- Events ------------------------------------------------
-// CLUE: When plotBtn is clicked, call render.
 plotBtn.addEventListener("click", render);
 
 addEqBtn.addEventListener("click", () => addEquation());
 
 presetBtns.forEach((btn) => {
-  // Fill the first empty row, otherwise add a new equation.
   btn.addEventListener("click", () => {
     const empty = equations.find((eq) => eq.expr.trim() === "");
     if (empty) {
       empty.expr = btn.dataset.fn;
       renderEquationList();
     } else if (!addEquation(btn.dataset.fn)) {
-      return; // limit reached
+      return;
     }
     render();
   });
 });
 
-// Click the graph to read off coordinates.
 canvas.addEventListener("click", handleCanvasClick);
 
-// ---- Pan, zoom and the "infinite" graph --------------------
-// The graph is drawn from the view's origin and scale every time, so there
-// is no edge: drag to move anywhere, scroll or zoom to go as far as you like.
 const MIN_SCALE = 0.001;
 const MAX_SCALE = 1e6;
 let renderQueued = false;
 let drag = null;
 let suppressClick = false;
 
-// Redraw at most once per frame so dragging stays smooth.
 function scheduleRender() {
   if (renderQueued) return;
   renderQueued = true;
@@ -768,7 +668,6 @@ function scheduleRender() {
   });
 }
 
-// Zoom by "factor", keeping the spot at canvas pixel (cx, cy) in place.
 function zoomAt(factor, cx, cy) {
   const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale * factor));
   const ratio = newScale / view.scale;
@@ -777,7 +676,6 @@ function zoomAt(factor, cx, cy) {
   view.scale = newScale;
 }
 
-// A mouse or touch position as a canvas pixel (the canvas may be shown smaller).
 function canvasPoint(e) {
   const rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return null;
@@ -788,7 +686,7 @@ function canvasPoint(e) {
 }
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (e.button) return; // main button / touch only
+  if (e.button) return;
   drag = { startX: e.clientX, startY: e.clientY, originX: view.originX, originY: view.originY, moved: false };
 });
 
@@ -799,14 +697,12 @@ canvas.addEventListener("pointermove", (e) => {
   const dx = e.clientX - drag.startX;
   const dy = e.clientY - drag.startY;
   if (!drag.moved) {
-    if (Math.hypot(dx, dy) < 5) return; // still just a click
+    if (Math.hypot(dx, dy) < 5) return;
     drag.moved = true;
     canvas.classList.add("dragging");
     try {
       canvas.setPointerCapture(e.pointerId);
-    } catch (err) {
-      /* not needed */
-    }
+    } catch (err) {}
   }
   view.originX = drag.originX + (dx * canvas.width) / rect.width;
   view.originY = drag.originY + (dy * canvas.height) / rect.height;
@@ -815,7 +711,7 @@ canvas.addEventListener("pointermove", (e) => {
 
 function endDrag() {
   if (drag && drag.moved) {
-    suppressClick = true; // ignore the click the browser sends after a drag
+    suppressClick = true;
     setTimeout(() => (suppressClick = false), 0);
   }
   drag = null;
@@ -824,7 +720,6 @@ function endDrag() {
 canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
 
-// Mouse wheel / trackpad: zoom around the cursor.
 canvas.addEventListener(
   "wheel",
   (e) => {
@@ -839,13 +734,11 @@ canvas.addEventListener(
 );
 
 zoomInBtn.addEventListener("click", () => {
-  // Zoom in by 1.25, around the middle of the graph.
   zoomAt(1.25, canvas.width / 2, canvas.height / 2);
   render();
 });
 
 zoomOutBtn.addEventListener("click", () => {
-  // Zoom out by 1.25, around the middle of the graph.
   zoomAt(1 / 1.25, canvas.width / 2, canvas.height / 2);
   render();
 });
@@ -858,7 +751,6 @@ resetViewBtn.addEventListener("click", () => {
   render();
 });
 
-// ---- Init --------------------------------------------------
 renderEquationList();
 buildKeypad();
 renderClues();
