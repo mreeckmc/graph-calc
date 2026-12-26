@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Graphing Calculator - Student Worksheet</title>
+  <link rel='stylesheet' href='style.css'>
+</head>
+<body>
+  <header>
+    <h1>📈 Graphing Calculator</h1>
+    <p class="subtitle">Student Worksheet — Fill in the blanks!</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. Enter Functions</h2>
+      <div id="equations" class="equations"></div>
+      <div class="function-input">
+        <button id="addEq" class="secondary-btn">+ Add Equation</button>
+        <button id="plotBtn" class="primary-btn">Plot</button>
+      </div>
+
+      <p class="presets-hint">Keypad — types into the equation you last selected:</p>
+      <div id="keypad" class="keypad" role="group" aria-label="Equation keypad"></div>
+
+      <p class="presets-hint">Presets add a new equation:</p>
+      <div class="presets">
+        <button class="preset-btn" data-fn="x^2">x²</button>
+        <button class="preset-btn" data-fn="x^3">x³</button>
+        <button class="preset-btn" data-fn="sin(x)">sin(x)</button>
+        <button class="preset-btn" data-fn="cos(x)">cos(x)</button>
+        <button class="preset-btn" data-fn="2*x + 1">2x + 1</button>
+        <button class="preset-btn" data-fn="1/x">1/x</button>
+        <button class="preset-btn" data-fn="x^2 {-2&lt;=x&lt;=2}">x² on [−2, 2]</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Graph</h2>
+      <div class="canvas-wrap">
+        <canvas id="graph" width="720" height="480"></canvas>
+      </div>
+      <div class="zoom-controls">
+        <button id="zoomIn" class="secondary-btn">Zoom In +</button>
+        <button id="zoomOut" class="secondary-btn">Zoom Out −</button>
+        <button id="resetView" class="secondary-btn">Reset View</button>
+      </div>
+      <p id="coordReadout" class="coord-readout" aria-live="polite">Click the graph to see the (x, y) coordinates.</p>
+    </section>
+
+    <section class="card clue-card">
+      <h2>3. How It Works</h2>
+      <div id="clues" class="clues"></div>
+    </section>
+
+    <section class="card">
+      <h2>4. Answer Key</h2>
+      <div class="eval-row">
+        <label for="evalX">Find y when x =</label>
+        <input type="text" id="evalX" placeholder="e.g. 3 or pi/2" />
+      </div>
+      <div id="worksheet" class="worksheet"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Graphing Calculator — Student Edition</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
